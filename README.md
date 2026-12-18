@@ -153,9 +153,8 @@ The Cosmos3 baseline comes from [NVIDIA’s technical report, Table 19](https://
 
 On a UFactory xArm7, small errors can leave a cable outside its slot or a test tube resting on the rim of the rotor. The bottom row compares the final alignment of the base policy (red) and ContrastFlow (green).
 
-<p align="center">
-  <img src="assets/real-world-tasks.jpg" width="100%" alt="An xArm7 inserts a cable, relocates a power adapter, loads a centrifuge, and stops a titration at a marked level. Close-ups compare each final position." />
-</p>
+<img width="1543" height="628" alt="image" src="https://github.com/user-attachments/assets/42492add-0dac-41c0-85e6-398e1121db04" />
+
 
 Each task links to a side-by-side video. The table shows overall success rates (%) ± binomial standard error from [Table 5](https://arxiv.org/pdf/2612.27445#page=8).
 
