@@ -12,10 +12,18 @@ On **RoboLab-120**, success rises from **27.1% to 33.7%** for π0.5 and from **3
 
 ## Contents
 
-- [Motivation](#motivation) · [Method](#method) · [Policy implementations](#policy-implementations)
-- [Simulation results](#simulation-results) · [Real-world experiments](#real-world-experiments)
-- [Reproduce the results](#reproduce-the-results) · [Verification](#verification) · [Repository layout](#repository-layout)
-- [Citation](#citation) · [Related work](#related-work) · [License](#license) · [Acknowledgements](#acknowledgements)
+- [Motivation](#motivation) 
+- [Method](#method)
+- [Policy implementations](#policy-implementations)
+- [Simulation results](#simulation-results)
+- [Real-world experiments](#real-world-experiments)
+- [Reproduce the results](#reproduce-the-results) 
+- [Verification](#verification)
+- [Repository layout](#repository-layout)
+- [Citation](#citation)
+- [Related work](#related-work)
+- [License](#license)
+- [Acknowledgements](#acknowledgements)
 
 ## Motivation
 
