@@ -1,6 +1,6 @@
 # Improving Generalist Policies via Contrastive Flow at Test-Time
 
-[**📄&nbsp;Paper&nbsp;(PDF)**](https://arxiv.org/pdf/2612.27445) · [arXiv](https://arxiv.org/abs/2612.27445) · [🌐&nbsp;Project&nbsp;Page](https://contrastflow.github.io/) · [🎬&nbsp;Videos](https://contrastflow.github.io/#showcase) · [🔬&nbsp;Reproduce](#reproduce-the-results) · [BibTeX](#citation)
+[**📄&nbsp;Paper&nbsp;(PDF)**](https://arxiv.org/pdf/2612.27445) · [🌐&nbsp;Project&nbsp;Page](https://contrastflow.github.io/) · [🎬&nbsp;Videos](https://contrastflow.github.io/#showcase) · [🔬&nbsp;Reproduce](#reproduce-the-results) · [BibTeX](#citation)
 
 **ContrastFlow** uses a robot policy’s own attention to guide its actions at test time. We compare two predictions from the same policy, one with the full observation and one with the most attended visual tokens masked. Amplifying the difference steers the robot toward the target without further training or a second model.
 
