@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+runs/
+caches/
+.libero_config*/
+*.egg-info/
+.DS_Store

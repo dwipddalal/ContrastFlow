@@ -1,0 +1,22 @@
+# Task groups of the paper's LIBERO-PRO swap run: one process per line, seed 7 at process start, 50 trials
+# per task, 8 envs per batch. The noise stream of a process runs through its tasks in this order, so these
+# groups (and their order inside a line) are needed to reproduce the paper's episodes, not just its numbers.
+# suite                task_ids
+libero_spatial_swap    0,2,3
+libero_object_swap     0,3
+libero_goal_swap       0,1,2
+libero_10_swap         0,1,2
+libero_spatial_swap    1
+libero_object_swap     1,2
+libero_goal_swap       3,4,5
+libero_10_swap         3,4,5
+libero_spatial_swap    4,7
+libero_object_swap     4,5
+libero_goal_swap       6,7
+libero_10_swap         6,7
+libero_spatial_swap    5,6
+libero_object_swap     6,9
+libero_goal_swap       8,9
+libero_10_swap         8,9
+libero_spatial_swap    8,9
+libero_object_swap     7,8

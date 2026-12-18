@@ -1,0 +1,121 @@
+task,difficulty,cosmos3_batch_sizes
+AnimalsInBinTask,simple,2 8
+AppleAndYogurtInBowlTask,moderate,2 8
+BBQSauceInBinTask,simple,2 8
+BagelsOnPlateTask,simple,2 8
+BananaInBowlTask,simple,2 8
+BananaOnPlateTask,simple,2 8
+BananaThenRubiksCubeTask,simple,2 8
+BananasInBinOneMoreTask,moderate,2 8
+BananasInBinThreeTotalTask,moderate,2 8
+BananasInCrateTask,moderate,2 8
+BananasOutOfBinTask,moderate,2 8
+BigPumpkinInBinTask,simple,2 8
+BlackItemsInBinTask,complex,2 8
+BlockStackingOrderAgnosticTask,complex,2 8
+BlockStackingSpecifiedOrderTask,complex,2 8
+BlocksInBinTask,complex,2 2 2 2 2
+BowlInBinTask,simple,2 8
+BowlStackingLeftOnRightTask,simple,2 8
+BowlStackingRightOnLeftTask,simple,2 8
+ButterAboveRaisinTask,simple,2 8
+CannedFoodInBinTask,simple,2 8
+ClampInRightBinTask,simple,2 8
+CleanUpToysTask,complex,2 2 2 2 2
+ClearOrganicObjectsTask,complex,2 2 2 2 2
+ClutterPlasticTask,moderate,2 8
+ClutterPumpkinTask,simple,2 8
+CoffeePotInBinTask,simple,2 8
+CondimentsInBinTask,complex,2 2 2 2 2
+CookingClearPlateTask,moderate,2 2 2 2 2
+CookingPickPastaToolTask,simple,2 8
+CubesAndBlocksInBinTask,complex,2 2 2 2 2
+DishesInBinTask,moderate,2 8
+ElectronicsInBinTask,complex,2 2 2 2 2
+FoodPacking1BoxesTask,simple,2 8
+FoodPacking1CansTask,simple,2 8
+FoodPacking2BoxesTask,simple,2 2 2 2 2
+FoodPacking2CansTask,simple,2 8
+FoodPacking3BoxesTask,moderate,2 2 2 2 2
+FoodPacking3CansTask,moderate,2 2 2 2 2
+FoodPackingByColorTask,moderate,2 8
+FruitsGreenLimesOnPlateTask,simple,2 8
+FruitsMovingOrangeOrLimeTask,simple,2 8
+FruitsMovingTask,simple,2 8
+FruitsOnPlate3Task,complex,2 2 2 2 2
+FruitsOnPlateTask,complex,2 2 2 2 2
+FruitsOnionTask,simple,2 8
+FruitsOnionToPlateTask,simple,2 8
+FruitsOrangesOnPlateTask,moderate,2 8
+GrabABagelTask,simple,2 8
+GrabAFruitTask,simple,2 8
+GreenSpoonsInPotTask,complex,2 8
+HammersInLeftBinTask,moderate,2 2 2 2 2
+JugsOnShelfTask,simple,2 8
+KeyboardOutOfBinTask,simple,2 8
+LargerObjectRaisinBoxInBinTask,simple,2 8
+MarkerInMugTask,moderate,2 8
+MouseOnKeyboardTask,simple,2 8
+MoveBananaToBagelPlateTask,simple,2 8
+MustardAboveRaisinTask,simple,2 8
+MustardInLeftBinTask,simple,2 8
+MustardInRightBinTask,simple,2 8
+NonHammerToolsInRightBinTask,moderate,2 8
+OneBottleInSquarePailTask,simple,2 8
+OneBottleOnShelfTask,simple,2 8
+PhoneOrRemoteInBinTask,simple,2 8
+PickDrillTask,simple,2 8
+PickGlassesTask,simple,2 8
+PickOrangeObjectTask,simple,2 8
+PickUpBluePitcherTask,moderate,2 8
+PickUpGreenObjectTask,simple,2 8
+PinkSpoonInPotTask,moderate,2 8
+PlasticBottlesInSquarePailTask,complex,2 8
+PutBowlOnShelfTopTask,simple,2 8
+PutMugsOnShelfTask,moderate,2 8
+PutTwoMugsOnShelfTask,moderate,2 2 2 2 2
+RecycleCartonTask,simple,2 8
+RecycleCartonsOnBoxTask,simple,2 8
+RecycleCartonsVerticalCrateTask,moderate,2 8
+RedDishesInBinTask,simple,2 8
+RedItemsInBinTask,moderate,2 8
+ReorientAllMugsTask,complex,2 8
+ReorientJugTask,moderate,2 8
+ReorientRedMugTask,moderate,2 8
+ReorientWhiteMugsTask,moderate,2 8
+RubiksCubeAndBananaTask,simple,2 8
+RubiksCubeBehindBowlTask,moderate,2 8
+RubiksCubeInFrontOfBowlTask,moderate,2 8
+RubiksCubeLeftOfBowlTask,moderate,2 8
+RubiksCubeOrBananaTask,simple,2 8
+RubiksCubeRightOfBowlTask,moderate,2 8
+RubiksCubeTask,simple,2 8
+RubiksCubeThenBananaTask,simple,2 8
+RubiksCubesInBinTask,complex,2 2 2 2 2
+SauceBottlesCrateTask,simple,2 8
+SmallPumpkinInBinTask,simple,2 8
+SmallerObjectButterInBinTask,simple,2 8
+SmartphoneInBinTask,simple,2 8
+SpoonInMugTask,moderate,2 8
+SpoonsInPotTask,complex,2 2 2 2 2
+Stack3RubiksCubeTask,moderate,2 8
+StackWhiteMugsTask,moderate,2 8
+StackYellowOnRedTask,moderate,2 8
+TakeMeasuringSpoonOutTask,simple,2 8
+TakeMugsOffOfShelfTask,moderate,2 8
+TakeSpatulaOffShelfTask,moderate,2 8
+ThrowAwayAppleTask,simple,2 8
+ThrowAwaySnacksTask,simple,2 8
+ToolOrganizationBothTask,moderate,2 8
+ToolOrganizationTask,moderate,2 8
+ToolsPickingAllHammersTask,complex,2 2 2 2 2
+ToolsPickingDrillTask,simple,2 8
+ToolsPickingHammerTask,simple,2 8
+ToyInBinTask,simple,2 8
+UnstackRubiksCubeTask,moderate,2 8
+UtensilsInMugTask,moderate,2 8
+WhiteMugInCenterOfTableTask,moderate,2 8
+WhiteMugsInBinTask,simple,2 8
+WoodSpatulaToBowlTask,simple,2 8
+YellowAndWhiteObjectsInBinTask,simple,2 8
+YogurtInBowlTask,simple,2 8
