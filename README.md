@@ -1,25 +1,68 @@
 # Improving Generalist Policies via Contrastive Flow at Test-Time
 
-ContrastFlow is a training-free, test-time guidance method for flow-matching robot policies. This repository implements it for
-two policy families and evaluates both on two simulation benchmarks, RoboLab-120 and LIBERO-PRO Swap:
+[**📄&nbsp;Paper&nbsp;(PDF)**](https://arxiv.org/pdf/2612.27445) · [arXiv](https://arxiv.org/abs/2612.27445) · [🌐&nbsp;Project&nbsp;Page](https://contrastflow.github.io/) · [🎬&nbsp;Videos](https://contrastflow.github.io/#showcase) · [🔬&nbsp;Reproduce](#reproduce-the-results) · [BibTeX](#citation)
 
-- **π0.5**, a vision-language-action model: a PaliGemma vision-language tower with a flow-matching action expert.
-- **Cosmos3**, a world action model: a DiT that jointly denoises future video frames and robot actions.
+Dwip&nbsp;Dalal<sup>∗</sup>, Chahit&nbsp;Jain<sup>∗</sup>, Aditya&nbsp;Potnis, Paul&nbsp;Pamichev, Yanlin&nbsp;Chen, Svetlana&nbsp;Lazebnik<sup>†</sup>, Unnat&nbsp;Jain<sup>†</sup><br>
+<sup>∗</sup> Equal contribution &nbsp; · &nbsp; <sup>†</sup> Equal advising
 
-A generalist policy's text-to-vision attention already finds the image regions the instruction refers to, but its actions often
-follow the behavior learned in the training scenes instead. ContrastFlow masks the most-attended visual tokens to get a second,
-weaker prediction v− from the same frozen policy, and guides the flow with the contrast to the real prediction v+:
+**ContrastFlow** uses a robot policy’s own attention to guide its actions at test time. We compare two predictions from the same policy, one with the full observation and one with the most attended visual tokens masked. Amplifying the difference steers the robot toward the target without further training or a second model.
 
+<p align="center">
+  <img src="assets/contrastflow-method.png" width="76%" alt="The robot sees a plate in a new position. Masking the plate shifts the predicted motion farther toward the old position. ContrastFlow uses the difference to steer the bowl toward the plate." />
+</p>
+
+On **RoboLab-120**, success rises from **27.1% to 33.7%** for π0.5 and from **36.8% to 40.8%** for Cosmos3. This repository contains the code for both policies on RoboLab-120 and LIBERO-PRO Swap. The [real-world experiments](#real-world-experiments) show how the same idea works on a physical robot.
+
+## Contents
+
+- [Motivation](#motivation) · [Method](#method) · [Policy implementations](#policy-implementations)
+- [Simulation results](#simulation-results) · [Real-world experiments](#real-world-experiments)
+- [Reproduce the results](#reproduce-the-results) · [Verification](#verification) · [Repository layout](#repository-layout)
+- [Citation](#citation) · [Related work](#related-work) · [License](#license) · [Acknowledgements](#acknowledgements)
+
+## Motivation
+
+In this LIBERO-PRO task, the robot learns to place a black bowl on a plate. At test time, the plate and a metal ramekin swap positions. As the robot carries the bowl, π0.5’s attention follows the plate to its new location. Its gripper still moves to the old one.
+
+<p align="center">
+  <img src="assets/plate-swap.jpg" width="78%" alt="Training and test layouts above two rollouts. The base policy places the bowl at the old location, outlined in red. ContrastFlow reaches the relocated plate, outlined in green." />
+</p>
+
+In both rows, attention shifts from the bowl to the plate during transport. With ContrastFlow, the gripper follows that shift and places the bowl on the relocated plate.
+
+## Method
+
+1. **Locate the target.** Read the attention from the instruction to the image tokens. Rank the visual tokens by how strongly they respond to the instruction.
+2. **Mask the evidence.** Keep the instruction fixed and mask the most attended visual tokens. The same frozen policy predicts a velocity with the original observation (`v`) and a second velocity with the masked observation (`v_masked`).
+3. **Guide the motion.** Add the scaled difference to the original velocity at each guided step. The weight `ω` controls the strength of the correction.
+
+```text
+v_guided = v + ω (v − v_masked)
 ```
-v = v+ + ω (v+ − v−)
-```
 
-It needs no training and no auxiliary models. The instruction is the same in both predictions, so ContrastFlow also composes with
-the instruction classifier-free guidance that Cosmos3's sampler already applies.
+In the example above, hiding the plate pulls the prediction farther toward its training location. The difference points back toward the visible plate.
 
-With just a few lines of changes in the code, ContrastFlow substantially improves the visual grounding of these policies. 
+## Policy implementations
 
-**π0.5** (openpi's `sample_actions`)
+| | π0.5 | Cosmos3 |
+|---|---|---|
+| Policy | Vision-language-action model with a PaliGemma backbone and an action expert | World action model that jointly denoises video and actions |
+| Attention | PaliGemma layer 12 with per-camera attention sinks filtered out | Reasoner layer 24, compared with a generic image-description prompt |
+| Mask | Zero the selected image token embeddings | Zero selected latent cells in the observed frame |
+| Guidance | Action velocity, after the first of 10 Euler steps | Video and action velocities alongside instruction guidance |
+| Code | [Sampler](contrastflow/guidance.py) · [Sink filter](contrastflow/sinks.py) | [Attention](contrastflow/cosmos3/evidence.py) · [Masks](contrastflow/cosmos3/masks.py) · [Velocity update](contrastflow/cosmos3/guidance.py) |
+
+The paper uses the following guidance strengths (`ω`) and masking ratios (`ρ`).
+
+| Policy | RoboLab-120 | LIBERO-PRO Swap |
+|---|---|---|
+| π0.5 | ω = 1, ρ = 15% per camera (exterior and wrist) | ω = 2, ρ = 15% per camera (agent and wrist) |
+| Cosmos3 | ω = 1, ρ = 30% per camera across three views | ω = 3, ρ = 5% of the wrist view while open or the agent view while holding |
+
+<details>
+<summary><strong>π0.5</strong> · How guidance changes the openpi sampler</summary>
+
+The sketch below shows the LIBERO-PRO update. The sampler caches the original and masked prefixes once per action chunk. On [RoboLab-120](benchmarks/robolab/README.md#policy-server), it also rescales the masked velocity before taking the difference.
 
 ```diff
  def sample_actions(self, device, observation, noise=None, num_steps=10):
@@ -29,16 +72,24 @@ With just a few lines of changes in the code, ContrastFlow substantially improve
 +    keep = select_evidence(attn, layer=12, rho=0.15)              # instruction -> image attention
 +    _, past_key_values_neg = self.paligemma_with_expert.forward(inputs_embeds=[prefix_embs * keep, None], ...)
      x_t = noise
-     while time >= -dt / 2:
+     for step in range(num_steps):
          v_t = self.denoise_step(state, prefix_pad_masks, past_key_values, x_t, expanded_time)
-+        v_neg = self.denoise_step(state, prefix_pad_masks, past_key_values_neg, x_t, expanded_time)  # evidence removed
-+        v_t = v_t + omega * (v_t - v_neg)                         # ContrastFlow
++        if step > 0:
++            v_neg = self.denoise_step(state, prefix_pad_masks, past_key_values_neg, x_t, expanded_time)
++            v_t = v_t + omega * (v_t - v_neg)
          x_t = x_t + dt * v_t
          time += dt
      return x_t
 ```
 
-**Cosmos3** (NVIDIA's `generate_samples_from_batch`)
+[Full π0.5 implementation](contrastflow/guidance.py) · [Step-by-step guide](benchmarks/pi05/README.md#method)
+
+</details>
+
+<details>
+<summary><strong>Cosmos3</strong> · How guidance combines with NVIDIA’s sampler</summary>
+
+This sketch shows the RoboLab update. The sampler adds a visual correction to the velocity it already computes with classifier-free guidance on the instruction. The implementation smooths the action correction along each chunk.
 
 ```diff
  def generate_samples_from_batch(self, data_batch, guidance, num_steps, ...):
@@ -55,12 +106,19 @@ With just a few lines of changes in the code, ContrastFlow substantially improve
      return noise_x
 ```
 
+RoboLab uses four UniPC steps and masks the current state at every step. LIBERO-PRO uses 30 steps and advances the masked prediction along its own trajectory. The attention query switches from the object to the destination once the gripper holds the object.
 
-## Results
+[Full Cosmos3 implementation](contrastflow/cosmos3/guidance.py) · [Guidance settings](benchmarks/cosmos3/README.md#guidance-settings)
 
-Success rates (%) from Table 1 of the paper. Δ is the gain in percentage points over the same policy without ContrastFlow.
+</details>
 
-**RoboLab-120**: 120 unseen tasks, 10 episodes each, default instruction.
+## Simulation results
+
+[Table 1 of the paper](https://arxiv.org/pdf/2612.27445#page=4) reports task success rates in percent. Δ is the change in percentage points over the corresponding base policy.
+
+### RoboLab-120
+
+[Watch the rollouts](https://contrastflow.github.io/#robolab) · 120 unseen tasks × 10 episodes per task, using the default instruction.
 
 | Policy | Method | Simple | Moderate | Complex | Overall |
 |---|---|---:|---:|---:|---:|
@@ -71,7 +129,11 @@ Success rates (%) from Table 1 of the paper. Δ is the gain in percentage points
 | | **ContrastFlow** | **45.5** | **36.7** | **32.9** | **40.8** |
 | | Δ | +4.9 | +1.3 | +7.6 | +4.0 |
 
-**LIBERO-PRO Swap**: objects swap positions, 4 suites × 10 tasks × 50 episodes.
+The Cosmos3 baseline comes from [NVIDIA’s technical report, Table 19](https://research.nvidia.com/labs/cosmos-lab/cosmos3/technical-report.pdf#page=68).
+
+### LIBERO-PRO Swap
+
+[Watch the rollouts](https://contrastflow.github.io/#libero-pro) · 4 suites × 10 tasks × 50 initial states. Objects swap positions while the instruction stays fixed.
 
 | Policy | Method | Spatial | Object | Goal | Long | Overall |
 |---|---|---:|---:|---:|---:|---:|
@@ -82,102 +144,98 @@ Success rates (%) from Table 1 of the paper. Δ is the gain in percentage points
 | | **ContrastFlow** | **45.2** | **23.4** | **23.2** | **3.8** | **23.9** |
 | | Δ | +4.2 | +11.0 | +3.6 | +0.4 | +4.8 |
 
-The Cosmos3 base score on RoboLab-120 is NVIDIA's default-instruction result
-([Cosmos3 technical report, Table 19](https://research.nvidia.com/labs/cosmos-lab/cosmos3/technical-report.pdf#page=68)). The
-Cosmos3 rows use NVIDIA's released sampler, which already applies classifier-free guidance to the instruction; ContrastFlow is
-added on top of it.
+## Real-world experiments
 
-## The two policies
+On a UFactory xArm7, small errors can leave a cable outside its slot or a test tube resting on the rim of the rotor. The bottom row compares the final alignment of the base policy (red) and ContrastFlow (green).
 
-Both implementations follow the same three steps: read the instruction's attention over the image tokens, mask the top-attended
-tokens to form v−, and guide the flow with v+ + ω (v+ − v−). They differ where the two architectures differ.
+<p align="center">
+  <img src="assets/real-world-tasks.jpg" width="100%" alt="An xArm7 inserts a cable, relocates a power adapter, loads a centrifuge, and stops a titration at a marked level. Close-ups compare each final position." />
+</p>
 
-| | π0.5 | Cosmos3 |
-|---|---|---|
-| Type | Vision-language-action model | World action model |
-| Checkpoints | π0.5-DROID (joint position), π0.5-LIBERO (openpi) | Cosmos3-Nano-Policy-DROID, Cosmos3-Nano-Policy-LIBERO-All-5K |
-| Attention | PaliGemma prefix, instruction → image tokens, layer 12, after an attention-sink filter | Reasoner, instruction → image tokens, layer 24, against a generic image-description prompt |
-| Masked prediction v− | Input embeddings of the selected image tokens set to zero | Selected cells of the observed frame set to zero |
-| What is guided | Action velocity | Video and action velocities |
-| Sampler | 10 Euler steps, the first unguided | UniPC: 4 steps (RoboLab-120), 30 steps (LIBERO-PRO) |
-| Code | [`contrastflow/guidance.py`](contrastflow/guidance.py), [`contrastflow/sinks.py`](contrastflow/sinks.py) | [`contrastflow/cosmos3/`](contrastflow/cosmos3) |
-| Setup and running | [π0.5 guide](benchmarks/pi05/README.md) | [Cosmos3 guide](benchmarks/cosmos3/README.md) |
+Each task links to a side-by-side video. The table shows overall success rates (%) ± binomial standard error from [Table 5](https://arxiv.org/pdf/2612.27445#page=8).
 
-Settings used in the paper (ω = guidance strength, ρ = masking ratio):
+| Task | Base π0.5 | π0.5 with ContrastFlow |
+|---|---:|---:|
+| [Cable insertion](https://contrastflow.github.io/#rw-eval-cable) | 25.0 ± 4.8 | **75.0 ± 4.8** |
+| [Adapter relocation](https://contrastflow.github.io/#rw-eval-adapter) | 20.0 ± 6.3 | **62.5 ± 7.7** |
+| [Centrifuge loading](https://contrastflow.github.io/#rw-eval-centrifuge) | 25.0 ± 6.8 | **60.0 ± 7.7** |
+| [Titration](https://contrastflow.github.io/#rw-eval-burette) | 11.7 ± 4.1 | **50.0 ± 6.5** |
 
-| | RoboLab-120 | LIBERO-PRO Swap |
-|---|---|---|
-| π0.5 | ω = 1, ρ = 15 % of each camera (exterior and wrist) | ω = 2, ρ = 15 % of each camera (agent view and wrist) |
-| Cosmos3 | ω = 1, ρ = 30 % of each of the three cameras | ω = 3, ρ = 5 % (wrist view while the gripper is open, agent view while holding) |
+[Table 6](https://arxiv.org/pdf/2612.27445#page=8) also covers cable insertion and adapter relocation with Qwen-GR00T, Cosmos3-Edge, Anchor-Align, and MolmoAct2.
 
-### π0.5
+## Reproduce the results
 
-π0.5 runs from openpi's official checkpoints, converted to PyTorch, on unmodified upstream openpi. ContrastFlow ranks the image
-tokens by the prompt's attention at PaliGemma layer 12, removes attention sinks with fixed per-camera masks
-([`register_masks/`](register_masks)), and zeroes the input embeddings of the top 15 % of tokens in each camera. The
-[π0.5 guide](benchmarks/pi05/README.md) covers installation, checkpoint conversion, the method step by step, and running and
-scoring LIBERO-PRO; the [RoboLab-120 guide](benchmarks/robolab/README.md) covers its RoboLab policy server.
+```bash
+git clone https://github.com/dwipddalal/ContrastFlow.git
+cd ContrastFlow
+export CF_ROOT="$PWD"
+```
 
-### Cosmos3
+### Installation and checkpoints
 
-Cosmos3 runs from NVIDIA's released checkpoints in NVIDIA's Cosmos Framework, with ContrastFlow inside the policy server. The
-instruction's attention comes from Reasoner layer 24 and is compared with the attention of a generic image-description prompt.
-On RoboLab-120 the query is the full instruction. On LIBERO-PRO it is the object while the gripper is open and the destination
-while it holds the object. ContrastFlow guides both the predicted video and the actions. The
-[Cosmos3 guide](benchmarks/cosmos3/README.md) covers installation, checkpoints, the policy servers for both benchmarks, the
-simulator clients and every guidance setting.
+- **π0.5** · [Install openpi](benchmarks/pi05/README.md#install-openpi) with Python 3.11. Convert the official [π0.5-LIBERO](benchmarks/pi05/README.md#checkpoints) or [π0.5-DROID joint-position](benchmarks/robolab/README.md#policy-server) checkpoint to PyTorch. The conversion guide includes the normalization statistics.
+- **Cosmos3** · [Install the Cosmos Framework and download the weights](benchmarks/cosmos3/README.md#policy-servers). Select DROID for RoboLab or LIBERO-All-5K for LIBERO-PRO. The LIBERO checkpoint requires Hugging Face access approval.
 
+### Evaluation
 
-## Benchmarks
+Choose a benchmark, set up its simulator, then follow the instructions for your policy. RoboLab runs the policy server and simulator in separate environments.
 
 | Benchmark | Simulator setup | π0.5 | Cosmos3 |
 |---|---|---|---|
-| RoboLab-120 | [RoboLab-120 guide](benchmarks/robolab/README.md) (Isaac Sim 5.0) | [policy server](benchmarks/robolab/README.md#policy-server) | [policy server](benchmarks/cosmos3/README.md#policy-servers) |
-| LIBERO-PRO Swap | [LIBERO-PRO guide](benchmarks/liberopro/README.md) (scenes bundled) | [run](benchmarks/pi05/README.md#running-libero-pro) | [run](benchmarks/cosmos3/README.md#simulator-clients) |
+| RoboLab-120 | [Isaac Sim 5.0 and RoboLab](benchmarks/robolab/README.md#simulator) | [Policy server](benchmarks/robolab/README.md#policy-server) · [Runner and scorer](benchmarks/robolab/README.md#simulator) | [Policy server](benchmarks/cosmos3/README.md#policy-servers) · [Client and scorer](benchmarks/cosmos3/README.md#simulator-clients) |
+| LIBERO-PRO Swap | [Simulator and bundled scenes](benchmarks/liberopro/README.md#simulator-setup) | [Run and score](benchmarks/pi05/README.md#running-libero-pro) | [Policy server](benchmarks/cosmos3/README.md#policy-servers) · [Client and scorer](benchmarks/cosmos3/README.md#simulator-clients) |
+
+### Example with π0.5 on LIBERO-PRO Swap
+
+After setting up openpi and LIBERO-PRO, set `CKPT` to the converted π0.5-LIBERO checkpoint directory. The [paper script](scripts/run_paper.sh) runs all four suites using the original [task groups](scripts/paper_groups.txt). Each group starts a separate process because the noise sequence depends on task order.
+
+```bash
+cd "$CF_ROOT"
+CKPT="$CKPT" OUT=runs/contrastflow OMEGA=2 bash scripts/run_paper.sh
+python scripts/score.py --run runs/contrastflow
+```
+
+If you already have results, run only the scoring command. To compare with saved baseline episodes, add `--ref /path/to/baseline`. Resuming skips completed trials, but the remaining trials can receive a different noise sequence.
 
 ## Verification
 
-- **π0.5.** On CPU, this code and the runtime behind the paper's numbers produce the same selected tokens, velocities and
-  executed actions on all four LIBERO-PRO suites. On RoboLab-120, two synthetic observations with the same noise gave
-  bit-identical action chunks. [Parity checks](docs/PARITY.md) · [LIBERO-PRO protocol and hardware](docs/PROVENANCE.md)
-- **Cosmos3.** In a CPU comparison with the original RoboLab-120 implementation, two synthetic observations (one per gripper
-  phase) produced identical camera masks, masked model inputs and guided velocities at all four solver steps.
-  [Cosmos3 guide](benchmarks/cosmos3/README.md#guidance-settings)
-
-For more on extracting, cleaning and using attention maps of multimodal models, see our
-[AttWarp](https://github.com/dwipddalal/AttWarp) repository (attention-guided image warping for MLLMs, ICLR 2026).
+- **π0.5** · [CPU parity checks](docs/PARITY.md) matched the original runtime’s selected tokens, velocities, and executed actions on all four LIBERO-PRO suites. On RoboLab, two synthetic observations with identical noise produced bit-identical action chunks.
+- **Cosmos3** · [RoboLab CPU checks](benchmarks/cosmos3/README.md#guidance-settings) matched the original camera masks, masked model inputs, and guided velocities at all four solver steps for two synthetic observations, one per gripper phase.
 
 ## Repository layout
 
-```
-contrastflow/            π0.5: guidance.py (attention, evidence tokens, masked prefix, guided flow), sinks.py (sink filter),
-                         policy.py (openpi loading, observation and action conversion), libero_env.py (LIBERO-PRO setup)
-contrastflow/cosmos3/    Cosmos3: evidence.py (attention and evidence), masks.py (mask selection), guidance.py (velocity update)
-benchmarks/pi05/         π0.5 guide
-benchmarks/cosmos3/      Cosmos3 guide, policy servers, LIBERO-PRO runner and scorer
-benchmarks/robolab/      RoboLab-120 guide, task list, π0.5 policy server, simulator runner and scorer for both policies
-benchmarks/liberopro/    LIBERO-PRO Swap guide (simulator setup)
-scripts/                 π0.5 LIBERO-PRO evaluation and scoring, cache builder
-register_masks/          π0.5 attention-sink positions per benchmark and camera (from the paper runs)
-third_party/             LIBERO-PRO swap scene files (MIT, from the official release)
-env/                     exact package versions of the π0.5 LIBERO-PRO run
-docs/                    PARITY.md, PROVENANCE.md
-```
+| Path | Contents |
+|---|---|
+| [`contrastflow/`](contrastflow/) | π0.5 sampler, attention filtering, openpi wrapper, and LIBERO environment |
+| [`contrastflow/cosmos3/`](contrastflow/cosmos3/) | Cosmos3 attention, mask selection, and velocity updates |
+| [`benchmarks/pi05/`](benchmarks/pi05/README.md) | π0.5 installation, checkpoints, and evaluation guide |
+| [`benchmarks/cosmos3/`](benchmarks/cosmos3/README.md) | Cosmos3 policy servers, LIBERO-PRO client, and scorer |
+| [`benchmarks/robolab/`](benchmarks/robolab/README.md) | Task list, π0.5 server, simulator clients, and scorer for both policies |
+| [`benchmarks/liberopro/`](benchmarks/liberopro/README.md) | LIBERO-PRO simulator setup |
+| [`scripts/`](scripts/) | π0.5 LIBERO-PRO evaluation, scoring, and cache builder |
+| [`register_masks/`](register_masks/) | Fixed attention-sink positions for each benchmark and camera |
+| [`third_party/liberopro_swap/`](third_party/liberopro_swap/) | Bundled LIBERO-PRO swap scenes and initial states |
+| [`env/requirements-freeze.txt`](env/requirements-freeze.txt) | Pinned packages for the π0.5 LIBERO-PRO run |
+| [`docs/PARITY.md`](docs/PARITY.md) | Checks against the original π0.5 runtime |
 
 ## Citation
 
 ```bibtex
-@misc{dalal2026contrastflow,
-  title  = {Improving Generalist Policies via Contrastive Flow at Test-Time},
-  author = {Dalal, Dwip and Jain, Chahit and Potnis, Aditya and Pamichev, Paul and
-            Chen, Yanlin and Jain, Unnat and Lazebnik, Svetlana},
-  year   = {2026}
+@misc{dalal2026improvinggeneralistpoliciescontrastive,
+  title={Improving Generalist Policies via Contrastive Flow at Test-Time},
+  author={Dwip Dalal and Chahit Jain and Aditya Potnis and Paul Pamichev and
+          Yanlin Chen and Svetlana Lazebnik and Unnat Jain},
+  year={2026},
+  eprint={2612.27445},
+  archivePrefix={arXiv},
+  primaryClass={cs.RO},
+  url={https://arxiv.org/abs/2612.27445},
 }
 ```
 
 ## Related work
 
-The parallel LIBERO evaluation and the attention-map tools mentioned in the guides come from these papers:
+For batched LIBERO evaluation, see [Anchor-Align](https://github.com/dwipddalal/Anchor-Align). For more on working with attention maps, see [AttWarp](https://github.com/dwipddalal/AttWarp).
 
 ```bibtex
 @article{dalal2026anchoralign,
