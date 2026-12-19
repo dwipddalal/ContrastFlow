@@ -8,7 +8,7 @@
   <img src="assets/contrastflow-method.png" width="76%" alt="The robot sees a plate in a new position. Masking the plate shifts the predicted motion farther toward the old position. ContrastFlow uses the difference to steer the bowl toward the plate." />
 </p>
 
-On **RoboLab-120**, success rises from **27.1% to 33.7%** for π0.5 and from **36.8% to 40.8%** for Cosmos3. This repository contains the code for both policies on RoboLab-120 and LIBERO-PRO Swap. The [real-world experiments](#real-world-experiments) show how the same idea works on a physical robot.
+
 
 ## Contents
 
