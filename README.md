@@ -218,14 +218,12 @@ If you already have results, run only the scoring command. To compare with saved
 ## Citation
 
 ```bibtex
-@misc{dalal2026improvinggeneralistpoliciescontrastive,
+@article{dalal2026improvinggeneralistpoliciescontrastive,
   title={Improving Generalist Policies via Contrastive Flow at Test-Time},
   author={Dwip Dalal and Chahit Jain and Aditya Potnis and Paul Pamichev and
           Yanlin Chen and Svetlana Lazebnik and Unnat Jain},
+  journal={arXiv preprint arXiv:2612.27445},
   year={2026},
-  eprint={2612.27445},
-  archivePrefix={arXiv},
-  primaryClass={cs.RO},
   url={https://arxiv.org/abs/2612.27445},
 }
 ```
