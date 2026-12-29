@@ -1,0 +1,56 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the paper below."
+title: "ContrastFlow: Improving Generalist Policies via Contrastive Flow at Test-Time"
+type: software
+license: MIT
+repository-code: "https://github.com/dwipddalal/ContrastFlow"
+url: "https://contrastflow.github.io/"
+keywords:
+  - vision-language-action models
+  - generalist robot policies
+  - test-time guidance
+  - flow matching
+  - robot manipulation
+authors:
+  - given-names: Dwip
+    family-names: Dalal
+  - given-names: Chahit
+    family-names: Jain
+  - given-names: Aditya
+    family-names: Potnis
+  - given-names: Paul
+    family-names: Pamichev
+  - given-names: Yanlin
+    family-names: Chen
+  - given-names: Svetlana
+    family-names: Lazebnik
+  - given-names: Unnat
+    family-names: Jain
+preferred-citation:
+  type: article
+  title: "Improving Generalist Policies via Contrastive Flow at Test-Time"
+  journal: "arXiv preprint arXiv:2612.27445"
+  year: 2026
+  url: "https://arxiv.org/abs/2612.27445"
+  identifiers:
+    - type: other
+      value: "arXiv:2612.27445"
+      description: "arXiv identifier"
+    - type: doi
+      value: "10.48550/arXiv.2612.27445"
+      description: "arXiv DOI"
+  authors:
+    - given-names: Dwip
+      family-names: Dalal
+    - given-names: Chahit
+      family-names: Jain
+    - given-names: Aditya
+      family-names: Potnis
+    - given-names: Paul
+      family-names: Pamichev
+    - given-names: Yanlin
+      family-names: Chen
+    - given-names: Svetlana
+      family-names: Lazebnik
+    - given-names: Unnat
+      family-names: Jain
